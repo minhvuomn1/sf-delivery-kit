@@ -1,4 +1,8 @@
 # Changelog
+## v1.14.1
+- Skill `apex-conventions`: thêm mục "Transaction-level budget" (giới hạn SOQL/DML tính theo cả transaction: chỉ update khi giá trị đổi, guard chống chạy lại, cache, thoát sớm, đẩy việc nặng sang Queueable, đo `Limits.getQueries()`) và mục 1b trong checklist review.
+- Skill `apex-test-generator`: ghi rõ baseline limit của `@TestSetup`, DML nặng phải nằm trong `startTest/stopTest`, không tắt trigger để né lỗi limit.
+- Agent `apex-reviewer`, `apex-developer`: kiểm/áp dụng ngân sách SOQL theo transaction.
 ## v1.14.0
 - Gộp 14 agent mới thành 8 vai để giảm token: `solution-designer` (requirements-analyst + solution-architect + data-model-designer), `apex-developer` (+ integration-developer), `lwc-developer` (+ experience-cloud-developer), `code-reviewer` (+ security-reviewer, hai lượt chất lượng và bảo mật), `release-engineer` (deployment-engineer + documentation-writer); giữ `flow-declarative-developer`, `qa-uat-engineer`, `debug-support`. Người viết và người kiểm vẫn tách riêng.
 - Giảm token: bỏ quy tắc chung lặp lại, agent chỉ đọc phần skill liên quan và trả ngắn (~300 từ), `qa-uat-engineer` và `release-engineer` mặc định `sonnet`. `/orchestrate --lite` cho việc nhỏ (dev → test-writer → code-reviewer, bỏ G2/G6/G7).

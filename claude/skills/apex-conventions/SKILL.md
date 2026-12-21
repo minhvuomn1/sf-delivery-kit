@@ -85,6 +85,18 @@ Other limit-aware habits:
 - For > 10,000 records or long work, use Batch Apex or Queueable, not a synchronous loop.
 - Use `Limits.getQueries()` / `Limits.getDmlStatements()` in debug logs when investigating limit issues.
 
+### Transaction-level budget (the usual cause of "Too many SOQL queries: 101")
+
+Bulkifying each method is not enough. The 100-SOQL / 150-DML limits are shared by the whole transaction. On objects whose triggers, flows and helpers fan out across several services, every piece can look clean on its own and the total still exceeds the limit (a single save can cost 30-50 SOQL). Record count rarely matters; the number of trigger passes does.
+
+When you add or change logic on an object whose save already triggers several services or other objects' triggers:
+- **Update only on real change.** Compare against `oldMap` / the current value and skip the `update` if nothing changed. An unconditional `update` re-fires every trigger on that record.
+- **Guard against re-entry.** Use a static `Set<Id>` or signature guard so the same record is not processed twice in one transaction.
+- **Cache what is reused** within the transaction (holidays, RecordType Ids, parent maps) instead of re-querying in each helper.
+- **Exit early** when the record is not in scope (wrong RecordType, field not changed) before running any SOQL.
+- **Defer heavy, non-blocking work** (rollups, generating child records) to a Queueable when it is not needed for the user's save to succeed. Guard with `!System.isQueueable() && !System.isBatch() && !System.isFuture() && Limits.getQueueableJobs() < Limits.getLimitQueueableJobs()`.
+- **Measure before and after.** Log `Limits.getQueries()` around the DML in a test and state the before/after number in the PR. A change that adds queries to a chain already near the limit is a defect even if it is bulk-safe.
+
 ## 3. Naming
 
 | Item | Convention | Example |
@@ -145,6 +157,7 @@ public static void submitOrder(Id orderId) {
 When reviewing or finishing code, check each item and report issues found:
 
 1. Any SOQL or DML inside a loop (including via called methods)?
+1b. Transaction budget: does it `update` without checking the value changed, lack a re-entry guard, or add SOQL to a chain of triggers/services without measuring `Limits.getQueries()` before/after?
 2. Does it work with 200 records? With null lookups?
 3. Is the trigger logic-free and routed through the handler?
 4. Is sharing declared? Is CRUD/FLS enforced for user-facing paths?

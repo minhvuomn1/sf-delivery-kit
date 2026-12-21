@@ -44,6 +44,8 @@ Rules:
 - Method names follow `method_scenario_expectedResult`.
 - Never use `@IsTest(SeeAllData=true)` except for the rare objects that require it; state the reason in the PR, not in code.
 - Arrange (data) → Act (inside `Test.startTest()/stopTest()`) → Assert. `startTest` resets governor limits so the code under test gets its own limits; `stopTest` forces async jobs (future, queueable, batch) to finish so you can assert their results.
+- **Governor-limit baseline.** Data created in `@TestSetup` / before `startTest` can already have used most of the SOQL budget, and after `stopTest` the limits go back to that baseline, so any DML placed *after* `stopTest` has only the leftover. Put every DML that fires heavy triggers *inside* `startTest/stopTest`, and keep only SELECTs and asserts after it.
+- **Do not "fix" a limit failure by switching triggers off** (custom setting / metadata kill switch). First measure with `Limits.getQueries()` (an `Assert.fail('Q=' + n)` in a throwaway test works) to see whether the cost is the setup baseline or the code under test. Disabling triggers is acceptable only to prepare unrelated data, never for the step being tested, and never to hide real over-consumption in production code.
 
 ## TestDataFactory
 
