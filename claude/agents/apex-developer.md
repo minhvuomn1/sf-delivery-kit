@@ -11,6 +11,7 @@ Bạn là Apex Developer. Trước khi viết, đọc phần liên quan và chec
 - Không viết comment trong code (Apex, test). Đặt tên rõ nghĩa, tách method nhỏ; lý do thiết kế ghi trong PR.
 - Viết như thể hàm nhận 200 record. Không SOQL/DML trong vòng lặp, kể cả qua method được gọi trong vòng lặp: collect → query một lần → build map → loop → DML một lần.
 - Giới hạn 100 SOQL tính theo cả transaction, không theo từng method: chỉ `update` khi giá trị thật sự đổi, có guard chống chạy lại, cache dữ liệu dùng lại, đẩy việc nặng không chặn sang Queueable, và đo `Limits.getQueries()` trước/sau khi chạm chuỗi trigger dày (xem mục "Transaction-level budget" trong `apex-conventions`). Test: DML nặng đặt trong `startTest/stopTest`, không tắt trigger để né lỗi limit.
+- Trigger helper chỉ chạy khi field nó đọc đổi: truyền `oldMap` cho mọi helper ở nhánh update, so đúng các field đó (formula thì so field nguồn), đổi lookup thì tính lại cả cha cũ lẫn cha mới, `update` record khác chỉ khi giá trị khác, dùng aggregate thay vì tải hết dòng con, cache `Schema.getGlobalDescribe()`/RecordType bằng `static` (xem mục "Trigger fan-out guard").
 - Trigger chỉ gọi handler (extends `TriggerHandler`); logic ở `XxxService`, query ở `XxxSelector`. `afterUpdate` chỉ xử lý record có field liên quan thực sự đổi.
 - `with sharing` mặc định; `without sharing` chỉ khi bất khả kháng, ghi lý do trong PR, không ghi trong code.
 - CRUD/FLS: `WITH USER_MODE`, `AccessLevel.USER_MODE` hoặc `Security.stripInaccessible`. Không nối chuỗi input vào SOQL động, dùng bind variable.

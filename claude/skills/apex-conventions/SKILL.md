@@ -97,6 +97,27 @@ When you add or change logic on an object whose save already triggers several se
 - **Defer heavy, non-blocking work** (rollups, generating child records) to a Queueable when it is not needed for the user's save to succeed. Guard with `!System.isQueueable() && !System.isBatch() && !System.isFuture() && Limits.getQueueableJobs() < Limits.getLimitQueueableJobs()`.
 - **Measure before and after.** Log `Limits.getQueries()` around the DML in a test and state the before/after number in the PR. A change that adds queries to a chain already near the limit is a defect even if it is bulk-safe.
 
+### Trigger fan-out guard: only run when a field the logic reads has changed
+
+A review of a production org with 47 triggers found 75 risky spots (22 High), and almost all were the same mistake: an update path that runs its SOQL/DML on **every save** instead of only when a relevant field changed. Treat the codes below as defects when writing or reviewing any trigger helper.
+
+| Code | Defect | Rule |
+|---|---|---|
+| F1 | The update branch calls a helper that does not use `oldMap`, so every save queries or recalculates | Pass `oldMap` to every helper called from an update branch. Compare the exact fields the helper reads and pass only the changed records. |
+| F2 | `oldMap` exists but compares too few fields; a lookup changes but the old parent is not recalculated; "moved to X" checks only the new value | Compare every field the logic reads. When a lookup changes, recalculate the old **and** the new parent. For a status transition check `old != X && new == X`. |
+| L1 | SOQL/DML in a loop, or a "single Id" method called once per record | Provide a `Set<Id>` / `Map` bulk variant: query once, group in Maps, DML once. Never call a single-Id method inside a loop. |
+| U1 | Updating another record without comparing its current value, which re-fires that record's triggers | Query the current value and add the record to the update list only when it differs. Merge several updates of the same record into one. |
+| Q1 | Loading all child rows or history and summing in Apex | Use `SUM` / `COUNT` / `MAX ... GROUP BY` in SOQL, or filter in the `WHERE` clause. |
+
+Rules that follow:
+- **Formula fields are not written by Apex.** Do not compare a formula in `oldMap` and trust it. Compare its source fields. A formula that reads a parent object needs recalculation from the parent side as well.
+- **The cheapest filter goes first.** Check RecordType and changed fields before any SOQL or helper call. Do not build `Set<Id>` for records that will be ignored.
+- **A cascade is a cost.** One unconditional `update` of a busy parent object runs that object's whole trigger chain. Before adding an `update` on such an object, show that it is skipped when nothing changed.
+- **Bulk callers exist.** Integrations, data loads and mass approvals send 200 records; a per-record SOQL/DML helper breaks at about 100 records. Design for the batch case and add a test with 200 records.
+- **Every trigger honours the team's on/off switch** (for example `TriggerConfig.isActive`), including a second trigger on the same object, so data loads can switch it off. One trigger per object; do not add a second.
+- **Cache describe and RecordType lookups with a `static` Map.** `Schema.getGlobalDescribe()` is slow (tens of milliseconds per call in a large org). A helper that called it on every use made up about half of the time to save one record, because it ran 70+ times per transaction. Never call `Schema.getGlobalDescribe()` or `getRecordTypeInfosByDeveloperName()` inside a helper that runs per record or per trigger pass; keep one cached lookup helper.
+- **Measure.** State `Limits.getQueries()` and CPU before and after. To find where the time goes, run the scenario in an anonymous script with a savepoint and a `FINE` trace flag, call it through the Tooling API `executeAnonymous` endpoint (the CLI `sf apex run` ignores trace flags), then group `METHOD_ENTRY`/`METHOD_EXIT` by method.
+
 ## 3. Naming
 
 | Item | Convention | Example |
@@ -158,6 +179,7 @@ When reviewing or finishing code, check each item and report issues found:
 
 1. Any SOQL or DML inside a loop (including via called methods)?
 1b. Transaction budget: does it `update` without checking the value changed, lack a re-entry guard, or add SOQL to a chain of triggers/services without measuring `Limits.getQueries()` before/after?
+1c. Trigger fan-out: does every update path compare the fields it reads (F1/F2), recalculate old and new parents when a lookup changes, avoid per-record helper calls (L1), skip unchanged `update`s (U1), aggregate instead of loading children (Q1), and avoid uncached `getGlobalDescribe` / RecordType lookups?
 2. Does it work with 200 records? With null lookups?
 3. Is the trigger logic-free and routed through the handler?
 4. Is sharing declared? Is CRUD/FLS enforced for user-facing paths?
