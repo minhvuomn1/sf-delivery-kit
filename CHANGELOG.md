@@ -1,4 +1,7 @@
 # Changelog
+## v1.14.2
+- Skill `apex-conventions`: thêm mục "Trigger fan-out guard" (mã lỗi F1/F2/L1/U1/Q1 từ đợt rà trigger chạy thừa: nhánh update phải dùng `oldMap` và so đúng field đọc, đổi lookup thì tính lại cha cũ và cha mới, không `update` khi giá trị không đổi, formula thì so field nguồn, aggregate thay vì tải hết dòng con, mọi trigger tôn trọng công tắc bật/tắt, cache `Schema.getGlobalDescribe()`/RecordType bằng `static`, cách đo thời gian từng hàm bằng log FINE) và mục 1c trong checklist review.
+- Agent `apex-reviewer`, `apex-developer`: kiểm/áp dụng mục "Trigger fan-out guard".
 ## v1.14.1
 - Skill `apex-conventions`: thêm mục "Transaction-level budget" (giới hạn SOQL/DML tính theo cả transaction: chỉ update khi giá trị đổi, guard chống chạy lại, cache, thoát sớm, đẩy việc nặng sang Queueable, đo `Limits.getQueries()`) và mục 1b trong checklist review.
 - Skill `apex-test-generator`: ghi rõ baseline limit của `@TestSetup`, DML nặng phải nằm trong `startTest/stopTest`, không tắt trigger để né lỗi limit.
