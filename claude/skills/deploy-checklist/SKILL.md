@@ -69,6 +69,16 @@ Test levels: `NoTestRun` (sandbox only, non-Apex changes), `RunSpecifiedTests`, 
 
 Always pass `-o <alias>` explicitly — never rely on the default org when deploying.
 
+### Test cho deploy Prod: chỉ chạy test class của đợt đang làm
+
+Khi deploy lên Prod dùng `--test-level RunSpecifiedTests --tests ...` và chỉ liệt kê các test class của chính task/đợt đang làm. Không dùng `RunLocalTests`/`RunAllTestsInOrg` và không kéo cả bộ test của org vào cho đủ.
+
+- "Test class của đợt này" = test class mới viết/sửa trong đợt + các test class khác cũng do đợt viết có chạm class đang deploy.
+- Prod vẫn bắt buộc mỗi class Apex được deploy đạt ≥ 75% độ phủ khi chỉ chạy các test đã chọn. Nếu báo thiếu, thêm từng test class của đợt có chạm class đó rồi deploy lại; chỉ khi vẫn thiếu mới viết thêm test mới.
+- Test phụ thuộc dữ liệu Prod hoặc đã lỗi sẵn trên Prod thì loại khỏi danh sách `--tests` và ghi rõ trong báo cáo.
+- Hồi quy rộng (nhiều class) chạy trên UAT/sandbox, không chạy trên Prod. Lỗi `UNABLE_TO_LOCK_ROW` khi chạy song song thì chạy lại riêng từng class với `--synchronous`.
+- Dùng `--async` rồi `sf project deploy report --job-id <id> --wait 9` để không bị treo ở foreground. Prod chỉ chạy 1 deploy mỗi lần: deploy `Pending` lâu thì truy vấn Tooling `DeployRequest` xem deploy nào đang `InProgress`; chỉ hủy deploy của chính mình (`sf project deploy cancel --job-id <id>`), không hủy của người khác.
+
 ## 4. Manifests and dependency order
 
 Templates are in `references/manifests.md`. A single deploy handles most ordering automatically, but when splitting into multiple deploys or when a deploy fails with "no such column/invalid type", deploy in this order:

@@ -1,4 +1,6 @@
 # Changelog
+## v1.14.3
+- Skill `deploy-checklist`: thêm mục "Test cho deploy Prod: chỉ chạy test class của đợt đang làm" (`RunSpecifiedTests`, thiếu 75% độ phủ thì thêm test class của đợt có chạm class đó, hồi quy rộng chạy trên UAT, `--async` + `deploy report --wait`, chỉ hủy deploy của chính mình trong hàng đợi Prod).
 ## v1.14.2
 - Skill `apex-conventions`: thêm mục "Trigger fan-out guard" (mã lỗi F1/F2/L1/U1/Q1 từ đợt rà trigger chạy thừa: nhánh update phải dùng `oldMap` và so đúng field đọc, đổi lookup thì tính lại cha cũ và cha mới, không `update` khi giá trị không đổi, formula thì so field nguồn, aggregate thay vì tải hết dòng con, mọi trigger tôn trọng công tắc bật/tắt, cache `Schema.getGlobalDescribe()`/RecordType bằng `static`, cách đo thời gian từng hàm bằng log FINE) và mục 1c trong checklist review.
 - Agent `apex-reviewer`, `apex-developer`: kiểm/áp dụng mục "Trigger fan-out guard".
